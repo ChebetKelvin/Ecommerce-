@@ -8,6 +8,7 @@ import {
 } from "../.server/session";
 import { getProducts } from "../models/product";
 import { createOrder } from "../models/order";
+import { getOrdersByUser } from "../models/order";
 
 // --- Action: handle checkout ---
 export async function action({ request }) {
@@ -116,12 +117,22 @@ export async function loader({ request }) {
   session.set("cartProducts", cartProducts);
   session.set("total", total);
 
-  return { cartProducts, total, user };
+  const orders = await getOrdersByUser(user.id);
+  let lastAddress = null;
+  if (orders && orders.length > 0) {
+    // Assuming orders have `createdAt` or `_id` for sorting
+    const lastOrder = orders.sort(
+      (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+    )[0];
+    lastAddress = lastOrder.shippingAddress;
+  }
+
+  return { cartProducts, total, user, lastAddress };
 }
 
 // --- Component ---
 export default function CheckoutPage() {
-  const { cartProducts, total, user } = useLoaderData();
+  const { cartProducts, total, user, lastAddress } = useLoaderData();
   const actionData = useActionData();
 
   return (
@@ -178,6 +189,7 @@ export default function CheckoutPage() {
               type="text"
               name="address"
               placeholder="Address"
+              defaultValue={lastAddress?.address || ""}
               required
               className="w-full px-4 py-3 rounded-lg bg-neutral-800 border border-green-800 text-neutral-200 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-green-500"
             />
@@ -188,6 +200,7 @@ export default function CheckoutPage() {
                 type="text"
                 name="city"
                 placeholder="City"
+                defaultValue={lastAddress?.city || ""}
                 required
                 className="w-full px-4 py-3 rounded-lg bg-neutral-800 border border-green-800 text-neutral-200 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-green-500"
               />
@@ -195,6 +208,7 @@ export default function CheckoutPage() {
                 type="text"
                 name="postalCode"
                 placeholder="Postal Code"
+                defaultValue={lastAddress?.postalCode || ""}
                 required
                 className="w-full px-4 py-3 rounded-lg bg-neutral-800 border border-green-800 text-neutral-200 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-green-500"
               />
@@ -205,6 +219,7 @@ export default function CheckoutPage() {
               type="text"
               name="country"
               placeholder="Country"
+              defaultValue={lastAddress?.country || ""}
               required
               className="w-full px-4 py-3 rounded-lg bg-neutral-800 border border-green-800 text-neutral-200 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-green-500"
             />
